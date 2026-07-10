@@ -1,0 +1,41 @@
+:root{
+
+--bg:#f5f7fb;
+--surface:#ffffff;
+--surface2:#f8fafc;
+
+--text:#111827;
+--text2:#64748b;
+
+--border:#e5e7eb;
+
+--primary:#2563eb;
+--primary-hover:#1d4ed8;
+
+--shadow:0 10px 25px rgba(15,23,42,.08);
+
+}
+
+/* ================= DARK ================= */
+
+[data-theme="dark"]{
+
+--bg:#0f172a;
+
+--surface:#1e293b;
+
+--surface2:#334155;
+
+--text:#f8fafc;
+
+--text2:#cbd5e1;
+
+--border:#475569;
+
+--primary:#3b82f6;
+
+--primary-hover:#2563eb;
+
+--shadow:0 10px 30px rgba(0,0,0,.40);
+
+}

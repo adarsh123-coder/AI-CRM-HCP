@@ -1,0 +1,225 @@
+/* ==========================================
+   KPI GRID
+========================================== */
+
+.kpi-grid{
+
+    display:grid;
+
+    grid-template-columns:repeat(4,1fr);
+
+    gap:22px;
+
+    margin:28px 0;
+
+}
+
+/* ==========================================
+   KPI CARD
+========================================== */
+
+.kpi-card{
+
+    position:relative;
+
+    display:flex;
+
+    align-items:center;
+
+    gap:20px;
+
+    background:var(--surface);
+
+    border:1px solid var(--border);
+
+    border-radius:18px;
+
+    padding:24px;
+
+    overflow:hidden;
+
+    box-shadow:var(--shadow);
+
+    transition:all .3s ease;
+
+}
+
+.kpi-card::before{
+
+    content:"";
+
+    position:absolute;
+
+    top:0;
+
+    left:0;
+
+    width:5px;
+
+    height:100%;
+
+    background:var(--primary);
+
+}
+
+.kpi-card:hover{
+
+    transform:translateY(-6px);
+
+    box-shadow:0 18px 35px rgba(37,99,235,.15);
+
+}
+
+/* ==========================================
+   ICON
+========================================== */
+
+.kpi-icon{
+
+    width:68px;
+
+    height:68px;
+
+    border-radius:18px;
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    font-size:30px;
+
+    color:white;
+
+    flex-shrink:0;
+
+    background:linear-gradient(
+        135deg,
+        var(--primary),
+        #60a5fa
+    );
+
+    box-shadow:0 8px 20px rgba(37,99,235,.25);
+
+}
+
+/* ==========================================
+   TEXT
+========================================== */
+
+.kpi-card p{
+
+    margin:0;
+
+    font-size:14px;
+
+    font-weight:600;
+
+    color:var(--text2);
+
+    letter-spacing:.3px;
+
+}
+
+.kpi-card h2{
+
+    margin-top:6px;
+
+    font-size:34px;
+
+    font-weight:700;
+
+    color:var(--text);
+
+}
+
+/* ==========================================
+   OPTIONAL SMALL TREND
+========================================== */
+
+.kpi-trend{
+
+    margin-top:8px;
+
+    font-size:12px;
+
+    color:#22c55e;
+
+}
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+[data-theme="dark"] .kpi-card{
+
+    background:var(--surface);
+
+    border-color:var(--border);
+
+}
+
+[data-theme="dark"] .kpi-card::before{
+
+    background:#3b82f6;
+
+}
+
+[data-theme="dark"] .kpi-card h2{
+
+    color:var(--text);
+
+}
+
+[data-theme="dark"] .kpi-card p{
+
+    color:var(--text2);
+
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media(max-width:1200px){
+
+.kpi-grid{
+
+grid-template-columns:repeat(2,1fr);
+
+}
+
+}
+
+@media(max-width:700px){
+
+.kpi-grid{
+
+grid-template-columns:1fr;
+
+}
+
+.kpi-card{
+
+padding:20px;
+
+}
+
+.kpi-icon{
+
+width:60px;
+
+height:60px;
+
+font-size:26px;
+
+}
+
+.kpi-card h2{
+
+font-size:28px;
+
+}
+
+}

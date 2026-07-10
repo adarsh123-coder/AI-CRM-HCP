@@ -1,0 +1,281 @@
+/* =======================================================
+INTERACTION GRID
+======================================================= */
+
+.interaction-grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:22px 24px;
+    align-items:start;
+}
+
+/* =======================================================
+FIELDS
+======================================================= */
+
+.field{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.field.full{
+    grid-column:1 / -1;
+}
+
+/* =======================================================
+LABELS
+======================================================= */
+
+.field label{
+
+    font-size:13px;
+
+    font-weight:600;
+
+    color:var(--text2);
+
+}
+
+/* =======================================================
+INPUTS
+======================================================= */
+
+.field input,
+.field textarea{
+
+    width:100%;
+
+    padding:14px 16px;
+
+    border:1px solid var(--border);
+
+    border-radius:12px;
+
+    background:var(--surface2);
+
+    color:var(--text);
+
+    font-size:14px;
+
+    transition:.25s;
+
+}
+
+.field input:hover,
+.field textarea:hover{
+
+    border-color:var(--primary);
+
+}
+
+.field input:focus,
+.field textarea:focus{
+
+    border-color:var(--primary);
+
+    box-shadow:0 0 0 4px rgba(37,99,235,.15);
+
+}
+
+.field input[readonly],
+.field textarea[readonly]{
+
+    cursor:default;
+
+}
+
+/* =======================================================
+TEXTAREA
+======================================================= */
+
+.field textarea{
+
+    resize:vertical;
+
+}
+
+.field:nth-child(5) textarea{
+
+    min-height:120px;
+
+}
+
+.field:nth-child(6) textarea{
+
+    min-height:120px;
+
+}
+
+.field:nth-child(8) textarea{
+
+    min-height:110px;
+
+}
+
+.field:nth-child(9) textarea{
+
+    min-height:110px;
+
+}
+
+/* =======================================================
+SENTIMENT
+======================================================= */
+
+.sentiment-row{
+
+    display:flex;
+
+    gap:14px;
+
+    flex-wrap:wrap;
+
+}
+
+.sentiment-pill{
+
+    padding:10px 18px;
+
+    border-radius:999px;
+
+    border:1px solid var(--border);
+
+    background:var(--surface);
+
+    color:var(--text);
+
+    font-size:14px;
+
+    font-weight:600;
+
+    transition:.25s;
+
+}
+
+.sentiment-pill:hover{
+
+    transform:translateY(-2px);
+
+}
+
+.sentiment-pill.active{
+
+    color:#fff;
+
+    border:none;
+
+}
+
+.sentiment-pill.positive.active{
+
+    background:#22c55e;
+
+}
+
+.sentiment-pill.neutral.active{
+
+    background:#f59e0b;
+
+}
+
+.sentiment-pill.negative.active{
+
+    background:#ef4444;
+
+}
+
+/* =======================================================
+CARD
+======================================================= */
+
+.crm-card{
+
+    background:var(--surface);
+
+    border:1px solid var(--border);
+
+    border-radius:18px;
+
+    padding:28px;
+
+    box-shadow:var(--shadow);
+
+}
+
+/* =======================================================
+HEADER
+======================================================= */
+
+.card-header{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    margin-bottom:30px;
+
+}
+
+.card-header h3{
+
+    font-size:24px;
+
+    font-weight:700;
+
+    color:var(--text);
+
+}
+
+.ai-badge{
+
+    background:rgba(37,99,235,.12);
+
+    color:var(--primary);
+
+    padding:6px 14px;
+
+    border-radius:999px;
+
+    font-size:12px;
+
+    font-weight:600;
+
+}
+
+/* =======================================================
+DARK MODE
+======================================================= */
+
+[data-theme="dark"] .field input,
+[data-theme="dark"] .field textarea{
+
+    background:var(--surface2);
+
+    color:var(--text);
+
+    border-color:var(--border);
+
+}
+
+/* =======================================================
+RESPONSIVE
+======================================================= */
+
+@media(max-width:900px){
+
+.interaction-grid{
+
+grid-template-columns:1fr;
+
+}
+
+.field.full{
+
+grid-column:auto;
+
+}
+
+}

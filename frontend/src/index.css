@@ -1,0 +1,25 @@
+/* This file is intentionally minimal.
+   Global styles are managed in:
+   - styles/variables.css
+   - styles/global.css
+*/
+
+html,
+body,
+#root{
+    margin:0;
+    padding:0;
+    width:100%;
+    min-height:100vh;
+    background:var(--bg);
+    color:var(--text);
+    transition:background .3s ease,color .3s ease;
+}
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    font-family:var(--font, "Inter", sans-serif);
+}

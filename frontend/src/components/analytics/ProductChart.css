@@ -1,0 +1,31 @@
+.chart-card{
+
+    background:var(--surface);
+
+    border:1px solid var(--border);
+
+    border-radius:18px;
+
+    box-shadow:var(--shadow);
+
+}
+
+.crm-card canvas{
+
+    display:block;
+
+    max-width:320px;
+
+    max-height:320px;
+
+    margin:auto;
+
+}
+
+.crm-card h3{
+
+    color:var(--text);
+
+    margin-bottom:20px;
+
+}
