@@ -1,138 +1,199 @@
-# AI-First CRM — HCP Module: Log Interaction Screen
-
-An AI-first "Log HCP Interaction" screen for pharma sales reps. The screen is a
-split layout:
-
-- **Left — Interaction Details panel**: a structured form (HCP name, date,
-  time, attendees, topics, materials/samples, sentiment, outcomes, follow-ups).
-  **This form is read-only** — it is never typed into directly.
-- **Right — AI Assistant chat panel**: the rep describes the visit/call in
-  plain English (or corrects it), and a **LangGraph agent** running on a
-  **Groq LLM** (`gemma2-9b-it`, with `llama-3.3-70b-versatile` as fallback)
-  decides which **tool** to call to update the left panel.
-
-## Why it works this way (design rationale)
-
-The task requires the AI to *drive* the UI, not just chat next to it. So the
-frontend never writes to Redux state for the form directly from user input —
-the **only** reducer that changes the form (`applyFormUpdate`) is called with
-the JSON that comes back from the backend's `/api/chat` endpoint, after the
-LangGraph agent has run its tools. This is what proves, in the demo video,
-that "the AI is filling the form."
-
-## The 5 LangGraph tools
-
-| # | Tool | Purpose |
-|---|------|---------|
-| 1 | `log_interaction` *(mandatory)* | Parses a fresh natural-language description ("Met Dr. Smith, discussed Product X, positive sentiment") and extracts structured fields (name, date, time, sentiment, topics, outcomes...) into the empty form. |
-| 2 | `edit_interaction` *(mandatory)* | Updates only the specific fields the rep corrects afterward ("actually it was Dr. John, sentiment negative"), leaving everything else untouched. |
-| 3 | `suggest_followups` | Generates 2–4 AI-suggested next steps (e.g. "Schedule follow-up in 2 weeks") once enough context exists. |
-| 4 | `search_hcp_history` | Looks up the rep's past logged interactions with a named HCP from the database, so the assistant can give context. |
-| 5 | `add_material_sample` | Records brochures/leave-behinds and drug samples mentioned in the chat; appends rather than overwrites. |
-
-All 5 tools are bound to the Groq LLM via function-calling. The LLM decides
-which tool(s) to call from the rep's message; a small LangGraph graph
-(`agent -> tools -> agent -> ...`) executes them and merges the results into
-the form state, which is returned to the frontend and applied via Redux.
-
-## Tech stack (as required by the brief)
-
-- Frontend: **React + Redux Toolkit**, Google **Inter** font
-- Backend: **Python + FastAPI**
-- AI agent: **LangGraph** + **Groq** (`gemma2-9b-it` primary, `llama-3.3-70b-versatile` fallback)
-- Database: **PostgreSQL / MySQL** via SQLAlchemy (SQLite supported for zero-setup local dev — see note below)
-
+# AI-CRM-HCP — AI-First Interaction Logging for Pharma Sales Reps
+ 
+> A CRM screen for logging Healthcare Professional (HCP) interactions where the form is **never typed into directly** — it's populated entirely by a LangGraph agent that interprets natural-language chat messages and calls the right tool.
+ 
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![Redux Toolkit](https://img.shields.io/badge/Redux%20Toolkit-2.x-764ABC?logo=redux&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.139-009688?logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1.2-1C3C3C)
+![Groq](https://img.shields.io/badge/LLM-Groq%20Llama%203.3%2070B-F55036)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+ 
+---
+ 
+## Overview
+ 
+Pharma sales reps typically log every doctor visit into a CRM by hand — a tedious, form-heavy process. **AI-CRM-HCP** flips that: the rep just *describes* the interaction in plain English in a chat panel, and an AI agent extracts the structured fields (doctor, date, topics discussed, sentiment, materials shared, follow-ups) and fills the CRM record automatically. Corrections work the same way — "actually it was Dr. John, not Dr. Smith" updates only the field that changed.
+ 
+The core design constraint the whole app is built around: **the Interaction Details form is read-only.** There is no code path that lets a keystroke in the form update the CRM record — the only way data reaches the database is through a tool call decided by the LLM. That makes every field in the CRM traceable back to a specific AI decision.
+ 
+## How it works
+ 
+```
+┌─────────────────────────┐        ┌──────────────────────────────────────────┐
+│   React + Redux (UI)     │        │              FastAPI backend              │
+│                          │        │                                            │
+│  ┌────────────────────┐  │  POST  │  /chat  →  LangGraph agent                 │
+│  │ Interaction Form    │◄─┼────────┼──  ai_node (Groq LLM, intent + extraction)│
+│  │  (read-only)        │  │  JSON  │        │                                   │
+│  └────────────────────┘  │        │        ▼ conditional routing by tool_name  │
+│  ┌────────────────────┐  │        │  ┌────────────────────────────────────┐   │
+│  │ AI Chat Panel        │─┼───────►│  │ log_interaction | edit_interaction │   │
+│  │  (natural language)  │  │        │  │ search_interaction                 │   │
+│  └────────────────────┘  │        │  │ summarize_interactions              │   │
+│                          │        │  │ followup_recommendation             │   │
+│  KPI cards · charts ◄────┼────────┼──└────────────────────────────────────┘   │
+│  · recent interactions   │  GET   │        │                                   │
+└─────────────────────────┘        │        ▼                                   │
+                                    │   PostgreSQL (SQLAlchemy: HCP, Interaction) │
+                                    └──────────────────────────────────────────┘
+```
+ 
+1. The rep types a message in the **AI Assistant** chat panel (e.g. *"Today I met Dr. Rajesh Sharma, discussed CardioX, sentiment was positive, shared brochures"*).
+2. The message is sent to `POST /chat`. A **LangGraph** `StateGraph` runs an `ai_node` that prompts the **Groq-hosted Llama 3.3 70B** model to decide *which tool applies* and extract the relevant fields as structured JSON in the same pass.
+3. A conditional edge routes the state to the matching tool node, which validates the data and writes to Postgres via SQLAlchemy.
+4. The backend returns the updated field set; the frontend dispatches a single Redux action (`applyFormUpdate`) that is the **only** reducer allowed to change the form — so the UI update is always traceable to a tool result, never a direct keystroke.
+5. The dashboard's KPI cards, recent-interactions list, and analytics charts re-read from the same store of interactions.
+## Features
+ 
+- 💬 **Conversational data entry** — describe a visit once; no manual form filling.
+- ✏️ **Natural-language corrections** — re-state only what changed and the agent patches just those fields.
+- 🔍 **HCP interaction history lookup** — ask the assistant what was discussed with a doctor last time.
+- 🧠 **AI-generated interaction summaries** and **follow-up recommendations**.
+- 📊 **Dashboard analytics** — KPI cards, product-discussion chart, sentiment breakdown, and an AI insights panel, all backed by a dedicated `/analytics/dashboard` endpoint.
+- 🔒 **Enforced AI-only writes** — the form inputs are `readOnly`; the Redux store only accepts form updates that came back from a backend tool call.
+## Tech stack
+ 
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Redux Toolkit, React Router, Tailwind CSS v4, Chart.js / react-chartjs-2, Recharts, Axios, Vite |
+| Backend | FastAPI, Pydantic, SQLAlchemy |
+| AI / Agent | LangGraph (`StateGraph`), LangChain, Groq (`llama-3.3-70b-versatile`) |
+| Database | PostgreSQL (via `psycopg2`) — MySQL/SQLite also work through the SQLAlchemy URL |
+ 
+## The LangGraph agent
+ 
+The agent is a single `StateGraph` with one LLM-driven decision node and five deterministic tool nodes:
+ 
+```
+ai_node (Groq LLM: classify intent + extract fields)
+   │
+   ├── log_interaction          → new HCP + Interaction rows in Postgres
+   ├── edit_interaction         → patches the most recent interaction's changed fields
+   ├── search_interaction       → looks up an HCP's logged interaction history
+   ├── summarize_interactions   → LLM-generated summary of an HCP's history
+   └── followup_recommendation  → LLM-generated next-step suggestions
+```
+ 
+| Tool | File | Purpose |
+|---|---|---|
+| `log_interaction` | `backend/app/tools/log_interaction.py` | Creates the HCP (if new) and saves a fresh interaction from the extracted fields. |
+| `edit_interaction` | `backend/app/tools/edit_interaction.py` | Updates only the fields the rep corrected on the most recent logged interaction. |
+| `search_interaction` | `backend/app/tools/search_interaction.py` | Retrieves past interactions for a named HCP. |
+| `summarize_interactions` | `backend/app/tools/summarize_interactions.py` | Asks the LLM to summarize an HCP's interaction history. |
+| `followup_recommendation` | `backend/app/tools/followup_recommendation.py` | Asks the LLM to suggest next steps based on an HCP's history. |
+ 
+The routing logic lives in `backend/app/langgraph/graph.py`; the prompt that governs intent classification and field extraction lives in `backend/app/core/prompts.py`.
+ 
 ## Project structure
-
+ 
 ```
 AI-CRM-HCP/
-├── frontend/         React + Redux split-screen UI
+├── frontend/
 │   └── src/
-│       ├── components/forms/InteractionForm.jsx   (left panel, read-only)
-│       ├── components/chat/ChatPanel.jsx           (right panel, AI chat)
-│       ├── redux/                                  (store + interactionSlice)
-│       └── services/api.js                         (calls backend /api/chat)
+│       ├── pages/Dashboard.jsx                 # composes the whole screen
+│       ├── components/
+│       │   ├── forms/InteractionForm.jsx       # read-only CRM form (left panel)
+│       │   ├── chat/ChatPanel.jsx               # AI chat (right panel)
+│       │   ├── kpi/KPICards.jsx
+│       │   ├── history/RecentInteractions.jsx
+│       │   ├── analytics/                      # ProductChart, SentimentChart, AIInsights
+│       │   └── layout/Header.jsx
+│       ├── redux/interactionSlice.js            # applyFormUpdate is the only form-writer
+│       └── services/api.js                      # axios client for /chat, /interactions, /analytics
 ├── backend/
 │   └── app/
-│       ├── langgraph/agent.py     the StateGraph: agent_node + tools_node
-│       ├── tools/tools.py         the 5 tools
-│       ├── api/routes.py          /api/chat, /api/interactions
-│       ├── models/, schemas/      SQLAlchemy models + Pydantic schemas
-│       └── database/db.py         SQLAlchemy engine/session
+│       ├── main.py                               # FastAPI app, CORS, table creation
+│       ├── api/router.py + api/routes/           # /hcp, /interaction, /chat, /analytics
+│       ├── langgraph/
+│       │   ├── graph.py                          # StateGraph + conditional routing
+│       │   ├── nodes.py                          # ai_node: LLM call + field normalization
+│       │   ├── state.py                          # CRMState typed dict
+│       │   └── agent.py                          # run_agent() entry point
+│       ├── tools/                                # the 5 tool implementations
+│       ├── llm/groq_client.py                    # ChatGroq client
+│       ├── core/{config.py, prompts.py}
+│       ├── models/{hcp.py, interaction.py}       # SQLAlchemy models
+│       ├── schemas/                              # Pydantic request/response models
+│       ├── services/                             # chat, HCP, interaction services
+│       └── database/                             # engine/session setup
 └── docs/
+    └── AGENT_DESIGN.md                           # agent design write-up
 ```
-
-## How to run it
-
+ 
+## Getting started
+ 
+### Prerequisites
+ 
+- Node.js 18+
+- Python 3.11+
+- A PostgreSQL instance (local or Docker) — SQLite/MySQL also work via SQLAlchemy
+- A free [Groq API key](https://console.groq.com)
 ### 1. Backend
-
+ 
 ```bash
 cd backend
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-
-cp .env.example .env
-# edit .env: paste your GROQ_API_KEY (create one free at https://console.groq.com)
-# and set DATABASE_URL to your Postgres/MySQL instance
-# (a local sqlite file works out of the box for quick testing if you leave
-#  DATABASE_URL as sqlite:///./ai_crm.db, but the assignment asks for
-#  Postgres/MySQL for the actual submission)
-
+```
+ 
+Create a `backend/.env` file:
+ 
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=ai_crm_hcp
+DB_USER=postgres
+DB_PASSWORD=your_password
+ 
+GROQ_API_KEY=your_groq_api_key_here
+```
+ 
+```bash
 uvicorn app.main:app --reload --port 8000
 ```
-
-Backend runs at `http://localhost:8000`. Interactive API docs at
-`http://localhost:8000/docs`.
-
+ 
+The API is now live at `http://localhost:8000` (interactive docs at `/docs`). On startup, SQLAlchemy creates the `hcp` and `interaction` tables automatically if they don't exist.
+ 
 ### 2. Frontend
-
+ 
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-
-Frontend runs at `http://localhost:5173` and calls the backend at
-`http://localhost:8000/api` (override with a `.env` containing
-`VITE_API_BASE_URL=...` if needed).
-
+ 
+The app runs at `http://localhost:5173` and talks to the backend at `http://localhost:8000` by default (override with `VITE_API_BASE_URL` in a `frontend/.env`).
+ 
 ### 3. Try it
-
-In the chat panel, type:
-
-> Today I met with Dr. Smith and discussed Product X efficacy. The sentiment was positive and I shared the brochures.
-
-The AI should call `log_interaction` (and possibly `add_material_sample`) and
-the left form should populate automatically. Then try:
-
-> Sorry, the name was actually Dr. John and the sentiment was negative.
-
-The AI should call `edit_interaction` and update only those two fields.
-
-## What's implemented vs. what you should verify/extend before submitting
-
-This is a complete, runnable skeleton implementing every requirement in the
-brief exactly as specified. Before you submit, you should:
-
-1. **Get your own Groq API key** and drop it into `backend/.env` — I cannot
-   create one for you.
-2. **Point `DATABASE_URL` at a real Postgres or MySQL instance** (local
-   Docker Postgres is easiest: `docker run -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres`).
-3. **Run both servers locally and actually test the chat flow** — LLM tool-calling
-   behavior varies by prompt, so test with the exact example sentences above
-   and tweak the system prompt in `agent.py` if the model misses a field.
-4. **Record the 10–15 min walkthrough video** per the brief: show the frontend,
-   demo all 5 tools working, briefly explain the code structure, and summarize
-   what you understood from the task.
-5. **Push to a GitHub repo** and submit via the Google Form link in the assignment.
-
-## Notes on the tech choices
-
-- `gemma2-9b-it` is small and fast but can be inconsistent with complex
-  multi-field extraction — the fallback to `llama-3.3-70b-versatile` in
-  `agent.py`'s `_get_llm()` is there for robustness; mention this trade-off
-  in your video since the brief explicitly allows using the 70b model "for context."
-- The form fields in the UI are intentionally `readOnly`/`disabled` — this is
-  the enforcement mechanism for the brief's core rule ("you must not fill the
-  form manually").
+ 
+In the chat panel:
+ 
+> Today at 10:30 AM I met Dr. Rajesh Sharma. We discussed CardioX. The doctor showed positive interest. I shared brochures and samples.
+ 
+The agent should call `log_interaction` and populate the form. Then:
+ 
+> Sorry, sentiment was actually neutral.
+ 
+The agent should call `edit_interaction` and update only the sentiment field.
+ 
+## API reference
+ 
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/chat` | Send a natural-language message; returns the AI reply and updated form fields. |
+| `GET` / `POST` | `/hcp` | List / create HCPs. |
+| `GET` / `POST` | `/interaction` | List / create interactions directly (non-AI path). |
+| `GET` | `/analytics/dashboard` | Aggregated KPI and chart data for the dashboard. |
+ 
+Full interactive documentation is available at `/docs` (Swagger UI) once the backend is running.
+ 
+## Roadmap
+ 
+- Persist chat/session context server-side so multi-turn corrections don't rely on "most recent interaction."
+- Stream live tool-call activity to the chat UI as the agent works.
+- Auth and multi-rep support (interactions are currently global, not scoped to a logged-in rep).
+## License
+ 
+This project was built as a technical assessment. Feel free to fork and adapt it — no license restrictions.
